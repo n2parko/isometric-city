@@ -1832,10 +1832,11 @@ export function CanvasIsometricGrid({ overlayMode, selectedTile, setSelectedTile
         }
       }
       
-      // Check if this building type has a sprite in the tile renderer, parks sheet, or stations sheet
+      // Check if this building type has a sprite in the tile renderer, parks sheet, climate sheet, or stations sheet
       const activePack = getActiveSpritePack();
-      const hasTileSprite = BUILDING_TO_SPRITE[buildingType] || 
+      const hasTileSprite = BUILDING_TO_SPRITE[buildingType] ||
         (activePack.parksBuildings && activePack.parksBuildings[buildingType]) ||
+        (activePack.climateBuildings && activePack.climateBuildings[buildingType]) ||
         (activePack.stationsVariants && activePack.stationsVariants[buildingType]);
       
       if (hasTileSprite) {
@@ -2028,9 +2029,12 @@ export function CanvasIsometricGrid({ overlayMode, selectedTile, setSelectedTile
           let useShopVariant: { row: number; col: number } | null = null;
           let useStationVariant: { row: number; col: number } | null = null;
           let useParksBuilding: { row: number; col: number } | null = null;
-          
+          let useClimateBuilding: { row: number; col: number } | null = null;
+
           // Check if this is a parks building first
           const isParksBuilding = activePack.parksBuildings && activePack.parksBuildings[buildingType];
+          // Check if this is a climate building
+          const isClimateBuilding = activePack.climateBuildings && activePack.climateBuildings[buildingType];
           
           if (isConstructionPhase && isParksBuilding && activePack.parksConstructionSrc) {
             // Parks building under construction (phase 2) - use parks construction sheet
@@ -2045,6 +2049,10 @@ export function CanvasIsometricGrid({ overlayMode, selectedTile, setSelectedTile
             // Check if this building type is from the parks sprite sheet
             useParksBuilding = activePack.parksBuildings![buildingType];
             spriteSource = activePack.parksSrc;
+          } else if (isClimateBuilding && activePack.climateSrc) {
+            // Check if this building type is from the climate sprite sheet
+            useClimateBuilding = activePack.climateBuildings![buildingType];
+            spriteSource = activePack.climateSrc;
           } else if (activePack.denseSrc && activePack.denseVariants && activePack.denseVariants[buildingType]) {
             // Check if this building type has dense variants available
             const denseVariants = activePack.denseVariants[buildingType];
@@ -2136,7 +2144,21 @@ export function CanvasIsometricGrid({ overlayMode, selectedTile, setSelectedTile
             let isShopVariant = false;
             let isStationVariant = false;
             let isParksBuilding = false;
-            if (useParksBuilding) {
+            let isClimateBuilding = false;
+            if (useClimateBuilding) {
+              isClimateBuilding = true;
+              // Calculate coordinates from climate sprite sheet using its own grid dimensions
+              const climateCols = activePack.climateCols || 5;
+              const climateRows = activePack.climateRows || 2;
+              const tileWidth = Math.floor(sheetWidth / climateCols);
+              const tileHeight = Math.floor(sheetHeight / climateRows);
+              coords = {
+                sx: useClimateBuilding.col * tileWidth,
+                sy: useClimateBuilding.row * tileHeight,
+                sw: tileWidth,
+                sh: tileHeight,
+              };
+            } else if (useParksBuilding) {
               isParksBuilding = true;
               // Calculate coordinates from parks sprite sheet using its own grid dimensions
               const parksCols = activePack.parksCols || 5;
@@ -2416,6 +2438,10 @@ export function CanvasIsometricGrid({ overlayMode, selectedTile, setSelectedTile
               if (isParksBuilding && activePack.parksScales && buildingType in activePack.parksScales) {
                 scaleMultiplier *= activePack.parksScales[buildingType];
               }
+              // Apply climate-specific scale if building is from climate sheet and has custom scale in config
+              if (isClimateBuilding && activePack.climateScales && buildingType in activePack.climateScales) {
+                scaleMultiplier *= activePack.climateScales[buildingType];
+              }
               // Apply construction-specific scale if building is in construction phase (phase 2) and has custom scale
               if (isConstructionPhase && activePack.constructionScales && buildingType in activePack.constructionScales) {
                 scaleMultiplier *= activePack.constructionScales[buildingType];
@@ -2451,6 +2477,10 @@ export function CanvasIsometricGrid({ overlayMode, selectedTile, setSelectedTile
               // Apply station-specific horizontal offset if available
               if (isStationVariant && activePack.stationsHorizontalOffsets && buildingType in activePack.stationsHorizontalOffsets) {
                 horizontalOffset = activePack.stationsHorizontalOffsets[buildingType] * w;
+              }
+              // Apply climate-specific horizontal offset if available
+              if (isClimateBuilding && activePack.climateHorizontalOffsets && buildingType in activePack.climateHorizontalOffsets) {
+                horizontalOffset = activePack.climateHorizontalOffsets[buildingType] * w;
               }
               drawX += horizontalOffset;
               
@@ -2496,6 +2526,9 @@ export function CanvasIsometricGrid({ overlayMode, selectedTile, setSelectedTile
               } else if (isStationVariant && activePack.stationsVerticalOffsets && buildingType in activePack.stationsVerticalOffsets) {
                 // Station variants may need different positioning than normal
                 extraOffset = activePack.stationsVerticalOffsets[buildingType] * h;
+              } else if (isClimateBuilding && activePack.climateVerticalOffsets && buildingType in activePack.climateVerticalOffsets) {
+                // Climate buildings may need specific positioning
+                extraOffset = activePack.climateVerticalOffsets[buildingType] * h;
               } else if (activePack.buildingVerticalOffsets && buildingType in activePack.buildingVerticalOffsets) {
                 // Building-type-specific offset (for buildings sharing sprites but needing different positioning)
                 extraOffset = activePack.buildingVerticalOffsets[buildingType] * h;

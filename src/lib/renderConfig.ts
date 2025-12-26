@@ -130,6 +130,20 @@ export interface SpritePack {
   stationsHorizontalOffsets?: Record<string, number>;
   // Per-building-type scale adjustments for STATIONS sprite sheet buildings
   stationsScales?: Record<string, number>;
+  // Path to the climate sprite sheet (clean energy and carbon removal buildings)
+  climateSrc?: string;
+  // Climate layout configuration (columns and rows for the climate sheet)
+  climateCols?: number;
+  climateRows?: number;
+  // Climate buildings: maps building type to position in climate sprite sheet
+  // Each entry specifies the row and column (0-indexed) in the climate sprite sheet
+  climateBuildings?: Record<string, { row: number; col: number }>;
+  // Per-building-type vertical offset adjustments for CLIMATE sprite sheet buildings
+  climateVerticalOffsets?: Record<string, number>;
+  // Per-building-type horizontal offset adjustments for CLIMATE sprite sheet buildings
+  climateHorizontalOffsets?: Record<string, number>;
+  // Per-building-type scale adjustments for CLIMATE sprite sheet buildings
+  climateScales?: Record<string, number>;
   // Maps building types to sprite keys in spriteOrder
   buildingToSprite: Record<string, string>;
   // Optional global scale multiplier for all sprites in this pack
@@ -372,16 +386,6 @@ const SPRITE_PACK_SPRITES4: SpritePack = {
     park_gate: { row: 5, col: 2 },
     mountain_lodge: { row: 5, col: 3 },
     mountain_trailhead: { row: 5, col: 4 },
-    // Carbon/Climate buildings - mapped to visually similar sprites for now
-    // These use greenhouse_garden (solar), amphitheater (wind), or factory sprites as placeholders
-    solar_farm: { row: 3, col: 1 }, // greenhouse_garden - green, tech-like
-    wind_turbine: { row: 3, col: 0 }, // amphitheater - open structure
-    nuclear_plant: { row: 1, col: 2 }, // baseball_stadium - large industrial structure (4x4)
-    direct_air_capture: { row: 1, col: 3 }, // community_center - building with tech
-    biochar_facility: { row: 3, col: 2 }, // animal_pens_farm - industrial
-    electric_bus_depot: { row: 1, col: 4 }, // office_building_small - transit hub
-    geothermal_plant: { row: 2, col: 0 }, // swimming_pool - water/steam
-    battery_storage: { row: 2, col: 3 }, // bleachers_field - storage area
   },
   parksVerticalOffsets: {
     // Same approach as denseVerticalOffsets - adjust as needed for proper positioning
@@ -412,15 +416,6 @@ const SPRITE_PACK_SPRITES4: SpritePack = {
     park_gate: -0.15,
     mountain_lodge: -0.55,  // shifted down 0.3 from -0.85
     mountain_trailhead: -1.0,  // 3x3, shifted down 0.5 tiles
-    // Carbon/Climate buildings
-    solar_farm: -0.75,  // 3x3 building
-    wind_turbine: -0.40,  // 2x2 building
-    nuclear_plant: -1.35,  // 4x4 building (like baseball_stadium)
-    direct_air_capture: -0.2,  // 2x2 building
-    biochar_facility: -0.25,  // 2x2 building
-    electric_bus_depot: -0.3,  // 2x2 building
-    geothermal_plant: -0.20,  // 2x2 building
-    battery_storage: -0.2,  // 2x2 building
   },
   parksHorizontalOffsets: {
     // swimming_pool: centered (no offset)
@@ -436,15 +431,6 @@ const SPRITE_PACK_SPRITES4: SpritePack = {
     mini_golf_course: 0.95,  // scaled down 5%
     amphitheater: 0.90,  // scaled down 10%
     greenhouse_garden: 0.90,  // scaled down 10%
-    // Carbon/Climate buildings
-    solar_farm: 0.85,  // 3x3 building
-    wind_turbine: 0.90,  // 2x2 building
-    nuclear_plant: 0.81,  // 4x4 building (like baseball_stadium)
-    direct_air_capture: 0.90,  // 2x2 building
-    biochar_facility: 0.90,  // 2x2 building
-    electric_bus_depot: 0.90,  // 2x2 building
-    geothermal_plant: 0.90,  // 2x2 building
-    battery_storage: 0.90,  // 2x2 building
   },
   parksConstructionVerticalOffsets: {
     baseball_field_small: -0.55,  // shifted down 0.3 from normal -0.85
@@ -533,6 +519,43 @@ const SPRITE_PACK_SPRITES4: SpritePack = {
   stationsHorizontalOffsets: {},
   stationsScales: {
     rail_station: 0.85, // Scale down 15% for better fit
+  },
+  // Climate sprite sheet configuration (clean energy and carbon removal buildings)
+  climateSrc: '/assets/sprites_climate.svg',
+  climateCols: 5,
+  climateRows: 2,
+  climateBuildings: {
+    // Row 0: solar_farm, wind_turbine, nuclear_plant, direct_air_capture, biochar_facility
+    solar_farm: { row: 0, col: 0 },
+    wind_turbine: { row: 0, col: 1 },
+    nuclear_plant: { row: 0, col: 2 },
+    direct_air_capture: { row: 0, col: 3 },
+    biochar_facility: { row: 0, col: 4 },
+    // Row 1: electric_bus_depot, geothermal_plant, battery_storage
+    electric_bus_depot: { row: 1, col: 0 },
+    geothermal_plant: { row: 1, col: 1 },
+    battery_storage: { row: 1, col: 2 },
+  },
+  climateVerticalOffsets: {
+    solar_farm: -0.5,        // 3x3 building
+    wind_turbine: -0.4,       // 2x2 building
+    nuclear_plant: -0.6,      // 4x4 building
+    direct_air_capture: -0.3, // 2x2 building
+    biochar_facility: -0.3,   // 2x2 building
+    electric_bus_depot: -0.3, // 2x2 building
+    geothermal_plant: -0.3,   // 2x2 building
+    battery_storage: -0.3,    // 2x2 building
+  },
+  climateHorizontalOffsets: {},
+  climateScales: {
+    solar_farm: 0.85,        // 3x3 building
+    wind_turbine: 0.90,       // 2x2 building
+    nuclear_plant: 0.80,      // 4x4 building
+    direct_air_capture: 0.90, // 2x2 building
+    biochar_facility: 0.90,   // 2x2 building
+    electric_bus_depot: 0.90, // 2x2 building
+    geothermal_plant: 0.90,   // 2x2 building
+    battery_storage: 0.90,    // 2x2 building
   },
   buildingToSprite: {
     house_small: 'house_small',
