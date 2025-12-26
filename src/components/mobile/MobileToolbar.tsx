@@ -209,7 +209,7 @@ const toolCategories = {
 type OverlayMode = 'none' | 'power' | 'water' | 'fire' | 'police' | 'health' | 'education' | 'subway';
 
 interface MobileToolbarProps {
-  onOpenPanel: (panel: 'budget' | 'statistics' | 'advisors' | 'settings') => void;
+  onOpenPanel: (panel: 'budget' | 'statistics' | 'advisors' | 'settings' | 'market') => void;
   overlayMode?: OverlayMode;
   setOverlayMode?: (mode: OverlayMode) => void;
 }
@@ -375,6 +375,14 @@ export function MobileToolbar({ onOpenPanel, overlayMode = 'none', setOverlayMod
                   onClick={() => { onOpenPanel('statistics'); setShowMenu(false); }}
                 >
                   Stats
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-10 w-full text-xs"
+                  onClick={() => { onOpenPanel('market'); setShowMenu(false); }}
+                >
+                  Market
                 </Button>
                 <Button
                   variant="ghost"

@@ -366,12 +366,14 @@ export interface GameState {
   notifications: Notification[];
   advisorMessages: AdvisorMessage[];
   history: HistoryPoint[];
-  activePanel: 'none' | 'budget' | 'statistics' | 'advisors' | 'settings';
+  activePanel: 'none' | 'budget' | 'statistics' | 'advisors' | 'settings' | 'market';
   disastersEnabled: boolean;
   adjacentCities: AdjacentCity[];
   waterBodies: WaterBody[];
   gameVersion: number; // Increments when a new game starts - used to clear transient state like vehicles
   cities: City[]; // Cities in the map (for multi-city support)
+  // Global Economy System
+  economy?: import('@/types/economy').LocalEconomyState;
 }
 
 // Saved city metadata for the multi-save system

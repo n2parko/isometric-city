@@ -21,6 +21,7 @@ import {
 } from '@/types/game';
 import { generateCityName, generateWaterName } from './names';
 import { isMobile } from 'react-device-detect';
+import { simulateEconomyTick, initializeEconomy } from './economySimulation';
 
 // Default grid size for new games
 export const DEFAULT_GRID_SIZE = isMobile ? 50 : 70;
@@ -860,6 +861,7 @@ export function createInitialGameState(size: number = DEFAULT_GRID_SIZE, cityNam
     waterBodies,
     gameVersion: 0,
     cities: [defaultCity],
+    economy: initializeEconomy(),
   };
 }
 
@@ -1977,6 +1979,20 @@ export function simulateTick(state: GameState): GameState {
     }
   }
 
+  // Economy simulation - run once per day (when tick resets)
+  let newEconomy = state.economy || initializeEconomy();
+  if (newTick === 0) {
+    const economyResult = simulateEconomyTick({
+      ...state,
+      grid: newGrid,
+      stats: newStats,
+      economy: newEconomy,
+    });
+    newEconomy = economyResult.economy;
+    // Add trade revenue/costs to money (scaled for daily trade)
+    newStats.money += Math.floor(economyResult.moneyChange);
+  }
+
   return {
     ...state,
     grid: newGrid,
@@ -1992,6 +2008,7 @@ export function simulateTick(state: GameState): GameState {
     advisorMessages,
     notifications: newNotifications,
     history,
+    economy: newEconomy,
   };
 }
 

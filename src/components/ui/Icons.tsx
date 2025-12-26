@@ -246,6 +246,24 @@ export function SettingsIcon({ size = 18, className }: IconProps) {
   );
 }
 
+export function MarketIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className}>
+      {/* Store/market building */}
+      <path {...baseStroke} d="M4 10h16v10H4z" />
+      {/* Roof awning */}
+      <path {...baseStroke} d="M3 10l2-5h14l2 5" />
+      {/* Awning stripes */}
+      <path {...baseStroke} d="M7 5v5M12 5v5M17 5v5" />
+      {/* Door */}
+      <path {...baseStroke} d="M10 20v-4h4v4" />
+      {/* Price tag / trade symbol */}
+      <circle {...baseStroke} cx="7" cy="14" r="1.5" />
+      <path {...baseStroke} d="M15 13l2 2-2 2" />
+    </svg>
+  );
+}
+
 export function AlertIcon({ size = 18, className }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className}>
