@@ -73,7 +73,16 @@ export type BuildingType =
   | 'pond_park'
   | 'park_gate'
   | 'mountain_lodge'
-  | 'mountain_trailhead';
+  | 'mountain_trailhead'
+  // Carbon/Climate buildings
+  | 'solar_farm'
+  | 'wind_turbine'
+  | 'nuclear_plant'
+  | 'direct_air_capture'
+  | 'biochar_facility'
+  | 'electric_bus_depot'
+  | 'geothermal_plant'
+  | 'battery_storage';
 
 export type ZoneType = 'none' | 'residential' | 'commercial' | 'industrial';
 
@@ -135,7 +144,16 @@ export type Tool =
   | 'pond_park'
   | 'park_gate'
   | 'mountain_lodge'
-  | 'mountain_trailhead';
+  | 'mountain_trailhead'
+  // Carbon/Climate tools
+  | 'solar_farm'
+  | 'wind_turbine'
+  | 'nuclear_plant'
+  | 'direct_air_capture'
+  | 'biochar_facility'
+  | 'electric_bus_depot'
+  | 'geothermal_plant'
+  | 'battery_storage';
 
 export interface ToolInfo {
   name: string;
@@ -203,6 +221,15 @@ export const TOOL_INFO: Record<Tool, ToolInfo> = {
   park_gate: { name: 'Park Gate', cost: 150, description: 'Decorative park entrance', size: 1 },
   mountain_lodge: { name: 'Mountain Lodge', cost: 1500, description: 'Nature retreat lodge (2x2)', size: 2 },
   mountain_trailhead: { name: 'Trailhead', cost: 400, description: 'Hiking trail entrance (3x3)', size: 3 },
+  // Carbon/Climate buildings
+  solar_farm: { name: 'Solar Farm', cost: 4000, description: 'Clean power, removes CO2 (3x3)', size: 3 },
+  wind_turbine: { name: 'Wind Turbine', cost: 2500, description: 'Clean power, removes CO2 (2x2)', size: 2 },
+  nuclear_plant: { name: 'Nuclear Plant', cost: 12000, description: 'Zero-carbon high power (4x4)', size: 4 },
+  direct_air_capture: { name: 'Direct Air Capture', cost: 8000, description: 'Removes CO2 from atmosphere (2x2)', size: 2 },
+  biochar_facility: { name: 'Biochar Facility', cost: 5000, description: 'Creates biochar, stores carbon (2x2)', size: 2 },
+  electric_bus_depot: { name: 'Electric Bus Depot', cost: 3000, description: 'Electrifies transit, reduces emissions (2x2)', size: 2 },
+  geothermal_plant: { name: 'Geothermal Plant', cost: 7000, description: 'Clean baseload power (2x2)', size: 2 },
+  battery_storage: { name: 'Battery Storage', cost: 4500, description: 'Stores renewable energy (2x2)', size: 2 },
 };
 
 export interface Building {
@@ -278,6 +305,13 @@ export interface Stats {
     commercial: number;
     industrial: number;
   };
+  // Carbon/Climate stats
+  co2Ppm: number;              // Global CO2 level in parts per million (starts at 420 ppm)
+  temperature: number;          // Global temperature anomaly in °C (0 = baseline)
+  carbonEmissions: number;      // City's net CO2 emissions per month (tons)
+  carbonRemoval: number;        // City's CO2 removal per month (tons)
+  arableLand: number;          // Percentage of arable land remaining (0-100)
+  climateRisk: number;         // Climate disaster risk level (0-100)
 }
 
 export interface BudgetCategory {
@@ -458,4 +492,110 @@ export const BUILDING_STATS: Record<BuildingType, { maxPop: number; maxJobs: num
   park_gate: { maxPop: 0, maxJobs: 1, pollution: -2, landValue: 8 },
   mountain_lodge: { maxPop: 0, maxJobs: 15, pollution: -5, landValue: 35 },
   mountain_trailhead: { maxPop: 0, maxJobs: 2, pollution: -10, landValue: 15 },
+  // Carbon/Climate buildings
+  solar_farm: { maxPop: 0, maxJobs: 15, pollution: -20, landValue: 25 },
+  wind_turbine: { maxPop: 0, maxJobs: 8, pollution: -10, landValue: 20 },
+  nuclear_plant: { maxPop: 0, maxJobs: 100, pollution: 5, landValue: -15 },
+  direct_air_capture: { maxPop: 0, maxJobs: 25, pollution: -30, landValue: 15 },
+  biochar_facility: { maxPop: 0, maxJobs: 20, pollution: -25, landValue: 10 },
+  electric_bus_depot: { maxPop: 0, maxJobs: 30, pollution: -8, landValue: 20 },
+  geothermal_plant: { maxPop: 0, maxJobs: 35, pollution: -5, landValue: 15 },
+  battery_storage: { maxPop: 0, maxJobs: 12, pollution: -2, landValue: 10 },
+};
+
+// Carbon emissions per building type (tons CO2 per month, negative = carbon removal)
+// Based on realistic estimates scaled for game balance
+export const CARBON_STATS: Record<BuildingType, { emissions: number; removal: number; powerClean: boolean }> = {
+  // Basic tiles
+  empty: { emissions: 0, removal: 0, powerClean: false },
+  grass: { emissions: 0, removal: 0, powerClean: false },
+  water: { emissions: 0, removal: 0.1, powerClean: false }, // Slight carbon absorption
+  road: { emissions: 0.5, removal: 0, powerClean: false }, // Vehicle emissions
+  rail: { emissions: 0.1, removal: 0, powerClean: false }, // Electric rail, low emissions
+  tree: { emissions: 0, removal: 2, powerClean: false }, // Trees absorb CO2
+
+  // Residential - based on energy use, heating, cooling
+  house_small: { emissions: 1.5, removal: 0, powerClean: false },
+  house_medium: { emissions: 2.5, removal: 0, powerClean: false },
+  mansion: { emissions: 5, removal: 0, powerClean: false },
+  apartment_low: { emissions: 15, removal: 0, powerClean: false },
+  apartment_high: { emissions: 30, removal: 0, powerClean: false },
+
+  // Commercial - based on HVAC, lighting, operations
+  shop_small: { emissions: 3, removal: 0, powerClean: false },
+  shop_medium: { emissions: 6, removal: 0, powerClean: false },
+  office_low: { emissions: 20, removal: 0, powerClean: false },
+  office_high: { emissions: 45, removal: 0, powerClean: false },
+  mall: { emissions: 80, removal: 0, powerClean: false },
+
+  // Industrial - highest emissions
+  factory_small: { emissions: 25, removal: 0, powerClean: false },
+  factory_medium: { emissions: 60, removal: 0, powerClean: false },
+  factory_large: { emissions: 150, removal: 0, powerClean: false },
+  warehouse: { emissions: 20, removal: 0, powerClean: false },
+
+  // Services - moderate emissions
+  police_station: { emissions: 5, removal: 0, powerClean: false },
+  fire_station: { emissions: 8, removal: 0, powerClean: false },
+  hospital: { emissions: 40, removal: 0, powerClean: false },
+  school: { emissions: 10, removal: 0, powerClean: false },
+  university: { emissions: 30, removal: 0, powerClean: false },
+
+  // Parks - carbon sinks
+  park: { emissions: 0, removal: 5, powerClean: false },
+  park_large: { emissions: 0, removal: 15, powerClean: false },
+  tennis: { emissions: 0.5, removal: 1, powerClean: false },
+
+  // Utilities
+  power_plant: { emissions: 200, removal: 0, powerClean: false }, // Coal/gas plant
+  water_tower: { emissions: 2, removal: 0, powerClean: false },
+
+  // Special buildings
+  stadium: { emissions: 50, removal: 0, powerClean: false },
+  museum: { emissions: 15, removal: 0, powerClean: false },
+  airport: { emissions: 300, removal: 0, powerClean: false }, // Major emitter
+  space_program: { emissions: 100, removal: 0, powerClean: false },
+  subway_station: { emissions: 5, removal: 0, powerClean: false },
+  rail_station: { emissions: 8, removal: 0, powerClean: false },
+  city_hall: { emissions: 12, removal: 0, powerClean: false },
+  amusement_park: { emissions: 60, removal: 0, powerClean: false },
+
+  // Parks (new sprite sheet) - mostly carbon neutral or sinks
+  basketball_courts: { emissions: 0.2, removal: 0.5, powerClean: false },
+  playground_small: { emissions: 0, removal: 1, powerClean: false },
+  playground_large: { emissions: 0, removal: 2, powerClean: false },
+  baseball_field_small: { emissions: 0.5, removal: 3, powerClean: false },
+  soccer_field_small: { emissions: 0.2, removal: 2, powerClean: false },
+  football_field: { emissions: 1, removal: 3, powerClean: false },
+  baseball_stadium: { emissions: 30, removal: 0, powerClean: false },
+  community_center: { emissions: 8, removal: 0, powerClean: false },
+  office_building_small: { emissions: 12, removal: 0, powerClean: false },
+  swimming_pool: { emissions: 5, removal: 0, powerClean: false },
+  skate_park: { emissions: 0.1, removal: 0.5, powerClean: false },
+  mini_golf_course: { emissions: 1, removal: 2, powerClean: false },
+  bleachers_field: { emissions: 0.3, removal: 1, powerClean: false },
+  go_kart_track: { emissions: 10, removal: 0, powerClean: false },
+  amphitheater: { emissions: 3, removal: 1, powerClean: false },
+  greenhouse_garden: { emissions: 0, removal: 8, powerClean: false },
+  animal_pens_farm: { emissions: 3, removal: 0, powerClean: false }, // Methane from animals
+  cabin_house: { emissions: 0.5, removal: 0, powerClean: false },
+  campground: { emissions: 0.2, removal: 3, powerClean: false },
+  marina_docks_small: { emissions: 5, removal: 0, powerClean: false },
+  pier_large: { emissions: 2, removal: 0, powerClean: false },
+  roller_coaster_small: { emissions: 8, removal: 0, powerClean: false },
+  community_garden: { emissions: 0, removal: 6, powerClean: false },
+  pond_park: { emissions: 0, removal: 5, powerClean: false },
+  park_gate: { emissions: 0, removal: 0.5, powerClean: false },
+  mountain_lodge: { emissions: 3, removal: 2, powerClean: false },
+  mountain_trailhead: { emissions: 0, removal: 5, powerClean: false },
+
+  // Carbon/Climate buildings - clean power and carbon removal
+  solar_farm: { emissions: 0, removal: 10, powerClean: true },
+  wind_turbine: { emissions: 0, removal: 5, powerClean: true },
+  nuclear_plant: { emissions: 0, removal: 0, powerClean: true }, // Zero carbon but no removal
+  direct_air_capture: { emissions: 0, removal: 50, powerClean: false }, // Major carbon removal
+  biochar_facility: { emissions: 0, removal: 35, powerClean: false }, // Significant carbon storage
+  electric_bus_depot: { emissions: 0, removal: 15, powerClean: false }, // Reduces transit emissions
+  geothermal_plant: { emissions: 0, removal: 3, powerClean: true },
+  battery_storage: { emissions: 0, removal: 2, powerClean: true }, // Enables more renewables
 };

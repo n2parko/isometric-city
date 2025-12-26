@@ -185,6 +185,13 @@ export function decompressGameState(compressed: string): Partial<GameState> | nu
         safety: 50,
         environment: 50,
         demand: { residential: 0, commercial: 0, industrial: 0 },
+        // Carbon/Climate stats - default values
+        co2Ppm: 420,
+        temperature: 0,
+        carbonEmissions: 0,
+        carbonRemoval: 0,
+        arableLand: 100,
+        climateRisk: 0,
       },
     };
   } catch (e) {

@@ -135,10 +135,20 @@ export function MiniStat({ icon, label, value }: MiniStatProps) {
 // STATS PANEL
 // ============================================================================
 
+// Climate risk icon
+const ClimateIcon = ({ size = 12 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <path d="M12 3v18M17 8l-5 5-5-5M7 16l5-5 5 5" />
+  </svg>
+);
+
 export const StatsPanel = React.memo(function StatsPanel() {
   const { state } = useGame();
   const { stats } = state;
-  
+
+  // Invert climate risk for display (100 = great climate, 0 = climate crisis)
+  const climateScore = 100 - (stats.climateRisk ?? 0);
+
   return (
     <div className="h-8 bg-secondary/50 border-b border-border flex items-center justify-center gap-8 text-xs">
       <MiniStat icon={<HappyIcon size={12} />} label="Happiness" value={stats.happiness} />
@@ -146,6 +156,7 @@ export const StatsPanel = React.memo(function StatsPanel() {
       <MiniStat icon={<EducationIcon size={12} />} label="Education" value={stats.education} />
       <MiniStat icon={<SafetyIcon size={12} />} label="Safety" value={stats.safety} />
       <MiniStat icon={<EnvironmentIcon size={12} />} label="Environment" value={stats.environment} />
+      <MiniStat icon={<ClimateIcon size={12} />} label="Climate" value={climateScore} />
     </div>
   );
 });
@@ -212,20 +223,40 @@ export const TopBar = React.memo(function TopBar() {
         </div>
       </div>
       
-      <div className="flex items-center gap-8">
+      <div className="flex items-center gap-6">
         <StatBadge value={stats.population.toLocaleString()} label="Population" />
         <StatBadge value={stats.jobs.toLocaleString()} label="Jobs" />
-        <StatBadge 
-          value={`$${stats.money.toLocaleString()}`} 
+        <StatBadge
+          value={`$${stats.money.toLocaleString()}`}
           label="Funds"
           variant={stats.money < 0 ? 'destructive' : stats.money < 1000 ? 'warning' : 'success'}
         />
         <Separator orientation="vertical" className="h-8" />
-        <StatBadge 
-          value={`$${(stats.income - stats.expenses).toLocaleString()}`} 
+        <StatBadge
+          value={`$${(stats.income - stats.expenses).toLocaleString()}`}
           label="Monthly"
           variant={stats.income - stats.expenses >= 0 ? 'success' : 'destructive'}
         />
+        <Separator orientation="vertical" className="h-8" />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div>
+              <StatBadge
+                value={`${Math.round(stats.co2Ppm ?? 420)} ppm`}
+                label="CO₂"
+                variant={(stats.co2Ppm ?? 420) > 500 ? 'destructive' : (stats.co2Ppm ?? 420) > 450 ? 'warning' : 'default'}
+              />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>
+            <div className="text-xs space-y-1">
+              <p>Temperature: +{(stats.temperature ?? 0).toFixed(1)}°C</p>
+              <p>Net Emissions: {Math.round((stats.carbonEmissions ?? 0) - (stats.carbonRemoval ?? 0))} t/mo</p>
+              <p>Arable Land: {Math.round(stats.arableLand ?? 100)}%</p>
+              <p>Climate Risk: {Math.round(stats.climateRisk ?? 0)}%</p>
+            </div>
+          </TooltipContent>
+        </Tooltip>
       </div>
       
       <div className="flex items-center gap-4">

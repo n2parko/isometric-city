@@ -372,6 +372,16 @@ const SPRITE_PACK_SPRITES4: SpritePack = {
     park_gate: { row: 5, col: 2 },
     mountain_lodge: { row: 5, col: 3 },
     mountain_trailhead: { row: 5, col: 4 },
+    // Carbon/Climate buildings - mapped to visually similar sprites for now
+    // These use greenhouse_garden (solar), amphitheater (wind), or factory sprites as placeholders
+    solar_farm: { row: 3, col: 1 }, // greenhouse_garden - green, tech-like
+    wind_turbine: { row: 3, col: 0 }, // amphitheater - open structure
+    nuclear_plant: { row: 1, col: 2 }, // baseball_stadium - large industrial structure (4x4)
+    direct_air_capture: { row: 1, col: 3 }, // community_center - building with tech
+    biochar_facility: { row: 3, col: 2 }, // animal_pens_farm - industrial
+    electric_bus_depot: { row: 1, col: 4 }, // office_building_small - transit hub
+    geothermal_plant: { row: 2, col: 0 }, // swimming_pool - water/steam
+    battery_storage: { row: 2, col: 3 }, // bleachers_field - storage area
   },
   parksVerticalOffsets: {
     // Same approach as denseVerticalOffsets - adjust as needed for proper positioning
@@ -402,6 +412,15 @@ const SPRITE_PACK_SPRITES4: SpritePack = {
     park_gate: -0.15,
     mountain_lodge: -0.55,  // shifted down 0.3 from -0.85
     mountain_trailhead: -1.0,  // 3x3, shifted down 0.5 tiles
+    // Carbon/Climate buildings
+    solar_farm: -0.75,  // 3x3 building
+    wind_turbine: -0.40,  // 2x2 building
+    nuclear_plant: -1.35,  // 4x4 building (like baseball_stadium)
+    direct_air_capture: -0.2,  // 2x2 building
+    biochar_facility: -0.25,  // 2x2 building
+    electric_bus_depot: -0.3,  // 2x2 building
+    geothermal_plant: -0.20,  // 2x2 building
+    battery_storage: -0.2,  // 2x2 building
   },
   parksHorizontalOffsets: {
     // swimming_pool: centered (no offset)
@@ -417,6 +436,15 @@ const SPRITE_PACK_SPRITES4: SpritePack = {
     mini_golf_course: 0.95,  // scaled down 5%
     amphitheater: 0.90,  // scaled down 10%
     greenhouse_garden: 0.90,  // scaled down 10%
+    // Carbon/Climate buildings
+    solar_farm: 0.85,  // 3x3 building
+    wind_turbine: 0.90,  // 2x2 building
+    nuclear_plant: 0.81,  // 4x4 building (like baseball_stadium)
+    direct_air_capture: 0.90,  // 2x2 building
+    biochar_facility: 0.90,  // 2x2 building
+    electric_bus_depot: 0.90,  // 2x2 building
+    geothermal_plant: 0.90,  // 2x2 building
+    battery_storage: 0.90,  // 2x2 building
   },
   parksConstructionVerticalOffsets: {
     baseball_field_small: -0.55,  // shifted down 0.3 from normal -0.85

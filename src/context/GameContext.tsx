@@ -145,6 +145,15 @@ const toolBuildingMap: Partial<Record<Tool, BuildingType>> = {
   park_gate: 'park_gate',
   mountain_lodge: 'mountain_lodge',
   mountain_trailhead: 'mountain_trailhead',
+  // Carbon/Climate buildings
+  solar_farm: 'solar_farm',
+  wind_turbine: 'wind_turbine',
+  nuclear_plant: 'nuclear_plant',
+  direct_air_capture: 'direct_air_capture',
+  biochar_facility: 'biochar_facility',
+  electric_bus_depot: 'electric_bus_depot',
+  geothermal_plant: 'geothermal_plant',
+  battery_storage: 'battery_storage',
 };
 
 const toolZoneMap: Partial<Record<Tool, ZoneType>> = {

@@ -322,16 +322,22 @@ export const Sidebar = React.memo(function Sidebar({ onExit }: { onExit?: () => 
       label: 'Community', 
       tools: ['community_center', 'animal_pens_farm', 'office_building_small'] as Tool[]
     },
-    { 
-      key: 'utilities', 
-      label: 'Utilities', 
+    {
+      key: 'utilities',
+      label: 'Utilities',
       tools: ['power_plant', 'water_tower', 'subway_station', 'rail_station'] as Tool[],
       forceOpenUpward: true
     },
-    { 
-      key: 'special', 
-      label: 'Special', 
+    {
+      key: 'special',
+      label: 'Special',
       tools: ['stadium', 'museum', 'airport', 'space_program', 'city_hall', 'amusement_park'] as Tool[],
+      forceOpenUpward: true
+    },
+    {
+      key: 'climate',
+      label: 'Climate',
+      tools: ['solar_farm', 'wind_turbine', 'nuclear_plant', 'geothermal_plant', 'battery_storage', 'direct_air_capture', 'biochar_facility', 'electric_bus_depot'] as Tool[],
       forceOpenUpward: true
     },
   ], []);

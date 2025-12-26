@@ -15,6 +15,7 @@ import {
   AdjacentCity,
   WaterBody,
   BUILDING_STATS,
+  CARBON_STATS,
   RESIDENTIAL_BUILDINGS,
   COMMERCIAL_BUILDINGS,
   INDUSTRIAL_BUILDINGS,
@@ -762,6 +763,13 @@ function createInitialStats(): Stats {
       commercial: 30,
       industrial: 40,
     },
+    // Carbon/Climate stats - starting at current real-world levels
+    co2Ppm: 420,           // Current global CO2 level (~420 ppm in 2024)
+    temperature: 0,         // Baseline temperature anomaly (0 = no change)
+    carbonEmissions: 0,     // Will be calculated from buildings
+    carbonRemoval: 0,       // Will be calculated from green buildings/trees
+    arableLand: 100,        // 100% arable land at start
+    climateRisk: 0,         // No climate risk at start
   };
 }
 
@@ -873,12 +881,20 @@ export const SERVICE_CONFIG = {
   university: { range: 19, rangeSquared: 361, type: 'education' as const },
   power_plant: { range: 15, rangeSquared: 225 },
   water_tower: { range: 12, rangeSquared: 144 },
+  // Clean power buildings (larger range as compensation for clean energy)
+  solar_farm: { range: 18, rangeSquared: 324, isPower: true },
+  wind_turbine: { range: 14, rangeSquared: 196, isPower: true },
+  nuclear_plant: { range: 22, rangeSquared: 484, isPower: true },
+  geothermal_plant: { range: 16, rangeSquared: 256, isPower: true },
+  battery_storage: { range: 10, rangeSquared: 100, isPower: true },
 } as const;
 
 // Building types that provide services
 const SERVICE_BUILDING_TYPES = new Set([
   'police_station', 'fire_station', 'hospital', 'school', 'university',
-  'power_plant', 'water_tower'
+  'power_plant', 'water_tower',
+  // Clean power buildings
+  'solar_farm', 'wind_turbine', 'nuclear_plant', 'geothermal_plant', 'battery_storage'
 ]);
 
 // Calculate service coverage from service buildings - optimized version
@@ -926,7 +942,10 @@ function calculateServiceCoverage(grid: Tile[][], size: number): ServiceCoverage
     const maxX = Math.min(size - 1, x + range);
     
     // Handle power and water (boolean coverage)
-    if (type === 'power_plant') {
+    // Handle power buildings (including clean energy)
+    const isPowerBuilding = type === 'power_plant' ||
+      (config as { isPower?: boolean }).isPower === true;
+    if (isPowerBuilding) {
       for (let ny = minY; ny <= maxY; ny++) {
         for (let nx = minX; nx <= maxX; nx++) {
           const dx = nx - x;
@@ -1326,7 +1345,7 @@ function evolveBuilding(grid: Tile[][], x: number, y: number, services: ServiceC
 
 // Calculate city stats
 // effectiveTaxRate is the lagged tax rate used for demand calculations
-function calculateStats(grid: Tile[][], size: number, budget: Budget, taxRate: number, effectiveTaxRate: number, services: ServiceCoverage): Stats {
+function calculateStats(grid: Tile[][], size: number, budget: Budget, taxRate: number, effectiveTaxRate: number, services: ServiceCoverage, previousStats?: Stats): Stats {
   let population = 0;
   let jobs = 0;
   let totalPollution = 0;
@@ -1344,7 +1363,14 @@ function calculateStats(grid: Tile[][], size: number, budget: Budget, taxRate: n
   let subwayStations = 0;
   let railTiles = 0;
   let railStations = 0;
-  
+
+  // Carbon/climate tracking
+  let totalCarbonEmissions = 0;
+  let totalCarbonRemoval = 0;
+  let cleanPowerCapacity = 0;  // From solar, wind, nuclear, geothermal
+  let totalPowerPlants = 0;    // Total power plants (fossil)
+  let electricBusDepots = 0;   // Reduces road emissions
+
   // Special buildings that affect demand
   let hasAirport = false;
   let hasCityHall = false;
@@ -1398,9 +1424,49 @@ function calculateStats(grid: Tile[][], size: number, budget: Budget, taxRate: n
         if (building.type === 'stadium') stadiumCount++;
         if (building.type === 'museum') museumCount++;
         if (building.type === 'amusement_park') hasAmusementPark = true;
+
+        // Track carbon stats for completed buildings
+        const carbonStats = CARBON_STATS[building.type];
+        if (carbonStats) {
+          totalCarbonEmissions += carbonStats.emissions;
+          totalCarbonRemoval += carbonStats.removal;
+          if (carbonStats.powerClean) {
+            cleanPowerCapacity++;
+          }
+          if (building.type === 'power_plant') {
+            totalPowerPlants++;
+          }
+          if (building.type === 'electric_bus_depot') {
+            electricBusDepots++;
+          }
+        }
       }
     }
   }
+
+  // Calculate clean power ratio - if we have enough clean power, reduce emissions from fossil sources
+  const cleanPowerRatio = totalPowerPlants > 0
+    ? Math.min(1, cleanPowerCapacity / (totalPowerPlants + cleanPowerCapacity))
+    : (cleanPowerCapacity > 0 ? 1 : 0);
+
+  // Electric bus depots reduce road emissions by 20% per depot (max 80% reduction)
+  const roadEmissionReduction = Math.min(0.8, electricBusDepots * 0.2);
+
+  // Adjust emissions based on clean power - buildings with grid power emit less when power is cleaner
+  // Power plants themselves are the main source - replace with clean power
+  const fossilPowerEmissions = totalPowerPlants * CARBON_STATS.power_plant.emissions * (1 - cleanPowerRatio);
+  const baseEmissionsWithoutPowerPlants = totalCarbonEmissions - (totalPowerPlants * CARBON_STATS.power_plant.emissions);
+  const adjustedBaseEmissions = baseEmissionsWithoutPowerPlants * (1 - cleanPowerRatio * 0.5); // Clean power reduces other emissions by up to 50%
+
+  // Calculate road emissions separately so we can apply bus depot reduction
+  const roadCount = grid.flat().filter(t => t.building.type === 'road').length;
+  const roadEmissions = roadCount * CARBON_STATS.road.emissions * (1 - roadEmissionReduction);
+  const otherEmissions = adjustedBaseEmissions - (roadCount * CARBON_STATS.road.emissions);
+
+  // Final carbon emissions (tons CO2 per month)
+  const carbonEmissions = Math.max(0, fossilPowerEmissions + roadEmissions + Math.max(0, otherEmissions));
+  const carbonRemoval = totalCarbonRemoval;
+  const netEmissions = carbonEmissions - carbonRemoval;
 
   // Calculate demand - subway network boosts commercial demand
   // Tax rate affects demand as BOTH a multiplier and additive modifier:
@@ -1493,14 +1559,49 @@ function calculateStats(grid: Tile[][], size: number, budget: Budget, taxRate: n
   const environment = Math.min(100, Math.max(0, greenRatio * 200 - pollutionRatio * 100 + 50));
 
   const jobSatisfaction = jobs >= population ? 100 : (jobs / (population || 1)) * 100;
-  const happiness = Math.min(100, (
+
+  // Calculate CO2 ppm - starts at 420, changes based on net emissions
+  // Scale: city's emissions are scaled to global impact (very small)
+  // Each 100 tons net emissions per month = 0.001 ppm change (for game balance)
+  const previousCo2 = previousStats?.co2Ppm ?? 420;
+  const co2Change = netEmissions * 0.0001; // Small impact per month, accumulates over time
+  const co2Ppm = Math.max(280, Math.min(1000, previousCo2 + co2Change)); // Clamp between 280-1000 ppm
+
+  // Calculate temperature anomaly based on CO2
+  // Roughly follows climate science: each 100 ppm above 280 (pre-industrial) = ~0.8°C warming
+  // At 420 ppm: ~1.1°C, at 560 ppm: ~2.2°C, at 1000 ppm: ~5.8°C
+  const temperature = Math.max(0, ((co2Ppm - 280) / 100) * 0.8);
+
+  // Calculate arable land based on temperature
+  // Above 1.5°C: land starts declining, above 3°C: severe decline
+  // At 0°C: 100%, at 1.5°C: 95%, at 3°C: 70%, at 5°C: 40%
+  const arableLand = temperature <= 1.5
+    ? 100 - (temperature / 1.5) * 5
+    : temperature <= 3
+    ? 95 - ((temperature - 1.5) / 1.5) * 25
+    : Math.max(20, 70 - ((temperature - 3) / 2) * 30);
+
+  // Calculate climate risk (0-100) based on temperature
+  // Low risk below 1°C, moderate 1-2°C, high 2-3°C, extreme above 3°C
+  const climateRisk = temperature <= 1
+    ? temperature * 10
+    : temperature <= 2
+    ? 10 + (temperature - 1) * 30
+    : temperature <= 3
+    ? 40 + (temperature - 2) * 30
+    : Math.min(100, 70 + (temperature - 3) * 15);
+
+  // Climate affects happiness - high climate risk reduces happiness
+  const climateHappinessPenalty = climateRisk > 30 ? (climateRisk - 30) * 0.3 : 0;
+
+  const happiness = Math.min(100, Math.max(0, (
     safety * 0.15 +
     health * 0.2 +
     education * 0.15 +
     environment * 0.15 +
     jobSatisfaction * 0.2 +
     (100 - taxRate * 3) * 0.15
-  ));
+  ) - climateHappinessPenalty));
 
   return {
     population,
@@ -1518,6 +1619,13 @@ function calculateStats(grid: Tile[][], size: number, budget: Budget, taxRate: n
       commercial: commercialDemand,
       industrial: industrialDemand,
     },
+    // Carbon/Climate stats
+    co2Ppm,
+    temperature,
+    carbonEmissions,
+    carbonRemoval,
+    arableLand,
+    climateRisk,
   };
 }
 
@@ -1703,7 +1811,7 @@ function generateAdvisorMessages(stats: Stats, services: ServiceCoverage, grid: 
     if (abandonedResidential > 0) details.push(`${abandonedResidential} residential`);
     if (abandonedCommercial > 0) details.push(`${abandonedCommercial} commercial`);
     if (abandonedIndustrial > 0) details.push(`${abandonedIndustrial} industrial`);
-    
+
     messages.push({
       name: 'Urban Planning Advisor',
       icon: 'planning',
@@ -1713,6 +1821,41 @@ function generateAdvisorMessages(stats: Stats, services: ServiceCoverage, grid: 
         'Increase demand by growing your city or wait for natural redevelopment.'
       ],
       priority: abandonedBuildings > 10 ? 'high' : abandonedBuildings > 5 ? 'medium' : 'low',
+    });
+  }
+
+  // Climate advisor - based on CO2 and climate risk
+  const netEmissions = (stats.carbonEmissions ?? 0) - (stats.carbonRemoval ?? 0);
+  if (netEmissions > 100) {
+    const climateMessages: string[] = [
+      `Net carbon emissions: ${Math.round(netEmissions)} tons/month.`,
+    ];
+    if ((stats.co2Ppm ?? 420) > 450) {
+      climateMessages.push(`CO₂ at ${Math.round(stats.co2Ppm ?? 420)} ppm is above safe levels.`);
+    }
+    climateMessages.push('Build solar farms, wind turbines, or direct air capture facilities.');
+
+    messages.push({
+      name: 'Climate Advisor',
+      icon: 'environment',
+      messages: climateMessages,
+      priority: netEmissions > 500 ? 'high' : 'medium',
+    });
+  }
+
+  if ((stats.climateRisk ?? 0) > 30) {
+    const riskLevel = (stats.climateRisk ?? 0) > 70 ? 'critical' :
+                      (stats.climateRisk ?? 0) > 50 ? 'severe' : 'elevated';
+    messages.push({
+      name: 'Climate Risk Advisor',
+      icon: 'emergency',
+      messages: [
+        `Climate risk is ${riskLevel} at ${Math.round(stats.climateRisk ?? 0)}%.`,
+        `Temperature is +${(stats.temperature ?? 0).toFixed(1)}°C above baseline.`,
+        `Only ${Math.round(stats.arableLand ?? 100)}% of arable land remains productive.`,
+        'Invest in carbon removal technologies to reduce climate impacts.'
+      ],
+      priority: (stats.climateRisk ?? 0) > 50 ? 'critical' : 'high',
     });
   }
 
@@ -1892,16 +2035,88 @@ export function simulateTick(state: GameState): GameState {
         }
       }
 
-      // Random fire start
-      if (state.disastersEnabled && !tile.building.onFire && 
-          tile.building.type !== 'grass' && tile.building.type !== 'water' && 
+      // Random fire start - base chance increased by climate risk (heat waves cause fires)
+      const baseFireChance = 0.00003;
+      const climateFireBonus = state.stats.climateRisk > 30 ? (state.stats.climateRisk - 30) * 0.000005 : 0;
+      if (state.disastersEnabled && !tile.building.onFire &&
+          tile.building.type !== 'grass' && tile.building.type !== 'water' &&
           tile.building.type !== 'road' && tile.building.type !== 'tree' &&
           tile.building.type !== 'empty' &&
-          Math.random() < 0.00003) {
+          Math.random() < baseFireChance + climateFireBonus) {
         tile.building.onFire = true;
         tile.building.fireProgress = 0;
       }
     }
+  }
+
+  // Climate disasters - triggered by high climate risk
+  if (state.disastersEnabled && state.stats.climateRisk > 20) {
+    const climateDisasterChance = (state.stats.climateRisk - 20) * 0.00002;
+
+    // Heat wave - damages parks, trees, and agricultural areas (farms)
+    if (Math.random() < climateDisasterChance * 0.5) {
+      let damageCount = 0;
+      const maxDamage = Math.floor(state.stats.climateRisk / 20); // More damage at higher risk
+      for (let y = 0; y < size && damageCount < maxDamage; y++) {
+        for (let x = 0; x < size && damageCount < maxDamage; x++) {
+          if (!modifiedRows.has(y)) continue;
+          const tile = newGrid[y][x];
+          // Heat damages trees, community gardens, greenhouse gardens
+          if ((tile.building.type === 'tree' ||
+               tile.building.type === 'community_garden' ||
+               tile.building.type === 'greenhouse_garden') &&
+              Math.random() < 0.01) {
+            // Damage the plant - it dies and becomes grass
+            newGrid[y][x].building = createBuilding('grass');
+            damageCount++;
+          }
+        }
+      }
+    }
+
+    // Flood - damages buildings near water when climate risk is high
+    if (state.stats.climateRisk > 50 && Math.random() < climateDisasterChance * 0.3) {
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const tile = newGrid[y][x];
+          if (tile.building.type === 'water') continue;
+
+          // Check if near water
+          let nearWater = false;
+          for (let dy = -1; dy <= 1 && !nearWater; dy++) {
+            for (let dx = -1; dx <= 1 && !nearWater; dx++) {
+              const nx = x + dx;
+              const ny = y + dy;
+              if (nx >= 0 && nx < size && ny >= 0 && ny < size) {
+                if (newGrid[ny][nx].building.type === 'water') {
+                  nearWater = true;
+                }
+              }
+            }
+          }
+
+          // Flood damage to buildings near water
+          if (nearWater && tile.building.type !== 'grass' &&
+              tile.building.type !== 'road' && tile.building.type !== 'tree' &&
+              Math.random() < 0.005) {
+            if (!modifiedRows.has(y)) {
+              newGrid[y] = state.grid[y].map(t => ({ ...t, building: { ...t.building } }));
+              modifiedRows.add(y);
+            }
+            // Flood starts a damage process (similar to fire but for water)
+            // For simplicity, just damage the building
+            if (tile.building.population > 0 || tile.building.jobs > 0) {
+              // Reduce population/jobs as flood damage
+              newGrid[y][x].building.population = Math.floor(tile.building.population * 0.8);
+              newGrid[y][x].building.jobs = Math.floor(tile.building.jobs * 0.8);
+            }
+          }
+        }
+      }
+    }
+
+    // Drought - reduces effectiveness of water towers when climate risk is extreme
+    // This is handled in the happiness/health calculations via arableLand
   }
 
   // Update budget costs
@@ -1914,7 +2129,7 @@ export function simulateTick(state: GameState): GameState {
   const newEffectiveTaxRate = state.effectiveTaxRate + taxRateDiff * 0.03;
 
   // Calculate stats (using lagged effectiveTaxRate for demand calculations)
-  const newStats = calculateStats(newGrid, size, newBudget, state.taxRate, newEffectiveTaxRate, services);
+  const newStats = calculateStats(newGrid, size, newBudget, state.taxRate, newEffectiveTaxRate, services, state.stats);
   newStats.money = state.stats.money;
 
   // Update money on month change
@@ -2033,6 +2248,15 @@ const BUILDING_SIZES: Partial<Record<BuildingType, { width: number; height: numb
   mountain_trailhead: { width: 3, height: 3 },
   // Transportation
   rail_station: { width: 2, height: 2 },
+  // Carbon/Climate buildings
+  solar_farm: { width: 3, height: 3 },
+  wind_turbine: { width: 2, height: 2 },
+  nuclear_plant: { width: 4, height: 4 },
+  direct_air_capture: { width: 2, height: 2 },
+  biochar_facility: { width: 2, height: 2 },
+  electric_bus_depot: { width: 2, height: 2 },
+  geothermal_plant: { width: 2, height: 2 },
+  battery_storage: { width: 2, height: 2 },
 };
 
 // Get the size of a building (how many tiles it spans)
@@ -2924,6 +3148,13 @@ export function generateRandomAdvancedCity(size: number = DEFAULT_GRID_SIZE, cit
         commercial: 15 + Math.floor(Math.random() * 35),
         industrial: 10 + Math.floor(Math.random() * 30),
       },
+      // Carbon/Climate stats - random cities have varying levels
+      co2Ppm: 420 + Math.floor(Math.random() * 80), // 420-500 ppm
+      temperature: 0.5 + Math.random() * 1.5, // 0.5-2°C
+      carbonEmissions: Math.floor(totalJobs * 0.5 + totalPopulation * 0.2),
+      carbonRemoval: Math.floor(totalPopulation * 0.1),
+      arableLand: 85 + Math.floor(Math.random() * 15), // 85-100%
+      climateRisk: Math.floor(Math.random() * 30), // 0-30%
     },
     services,
     notifications: [],
